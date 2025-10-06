@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mambo Investment — Admin</title>
+  <style>
+    :root{
+      --bg: #fff;
+      --muted:#666;
+      --accent:#ff1493;
+      --pink:#ff69b4;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(135deg,#ffe6f0,#ffd6ec);
+      min-height:100vh;
+      color:#222;
+      padding:24px;
+    }
+    .card{
+      background:var(--bg);
+      border-radius:10px;
+      padding:16px;
+      box-shadow:0 8px 24px rgba(0,0,0,0.08);
+    }
+    .center{max-width:1100px;margin:0 auto}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+    h1{margin:0;color:var(--accent)}
+    .login-wrap{max-width:480px;margin:60px auto}
+    label{display:block;margin:8px 0 6px;font-size:14px}
+    input[type="text"],input[type="password"],input[type="number"]{width:100%;padding:10px;border-radius:8px;border:1px solid #e9e9e9}
+    button{background:var(--pink);color:white;border:none;padding:10px 12px;border-radius:8px;cursor:pointer}
+    button.secondary{background:#eee;color:#333}
+    nav{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:8px;border-bottom:1px solid #f0f0f0;text-align:left}
+    th{background:#faf0f6;color:#333}
+    .muted{color:var(--muted)}
+    .status-pending{color: #d97706; font-weight:700}
+    .status-approved{color: #059669; font-weight:700}
+    .status-rejected{color:#b91c1c; font-weight:700}
+    .filter-row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+    .small{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:6px;flex-wrap:wrap}
+    .btn-small{padding:6px 8px;border-radius:6px;font-size:13px;cursor:pointer}
+    .btn-approve{background:#10b981;color:white;border:none}
+    .btn-reject{background:#ef4444;color:white;border:none}
+    .btn-edit{background:#f59e0b;color:white;border:none}
+    .logout{background:#ddd;color:#333;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .hidden{display:none}
+    .note{font-size:13px;color:#444;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="center">
+    <header>
+      <h1>Mambo Investment — Admin</h1>
+      <div>
+        <span class="small">Separate admin panel — secure login required</span>
+      </div>
+    </header>
+
+    <!-- LOGIN CARD -->
+    <div id="loginCard" class="card login-wrap">
+      <h3>Admin Login</h3>
+      <p class="small">Enter admin credentials to manage users, approve deposits and process withdrawals.</p>
+
+      <label>Username</label>
+      <input id="adminUser" type="text" placeholder="admin username" />
+
+      <label>Password</label>
+      <input id="adminPass" type="password" placeholder="admin password" />
+
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button id="adminLoginBtn">Log in</button>
+        <button class="secondary" id="clearLocal" title="Clear site data (danger)">Clear demo data</button>
+      </div>
+      <p class="note">Admin: username <b>mickey</b>, password <b>pandaa</b></p>
+    </div>
+
+    <!-- ADMIN UI -->
+    <div id="adminUI" class="hidden">
+      <div class="topline">
+        <div class="flex">
+          <div class="card" style="padding:10px;">
+            <strong>Logged in as:</strong> <span id="adminName">mickey</span>
+          </div>
+          <div class="card" style="padding:10px;">
+            <strong>Data overview:</strong>
+            <span id="countUsers" class="small">Users: 0</span> ·
+            <span id="countTx" class="small">Tx: 0</span> ·
+            <span id="countWithdraw" class="small">Withdrawals: 0</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="refreshBtn" class="secondary">Refresh</button>
+          <button id="exportBtn" class="secondary">Export JSON</button>
+          <button id="adminLogout" class="logout">Log out</button>
+        </div>
+      </div>
+
+      <nav>
+        <button id="tabUsers" class="secondary">Users</button>
+        <button id="tabTx" class="secondary">Transactions</button>
+        <button id="tabWithdraw" class="secondary">Withdrawals</button>
+      </nav>
+
+      <!-- USERS -->
+      <section id="usersSection" class="card">
+        <h3>Registered Users</h3>
+        <div class="filter-row">
+          <input id="searchUser" type="text" placeholder="Search by phone" style="padding:8px;border-radius:8px;border:1px solid #eee" />
+          <button id="searchUserBtn" class="secondary">Search</button>
+          <button id="clearSearchUser" class="secondary">Clear</button>
+        </div>
+
+        <div id="usersTableWrap">
+          <table id="usersTable">
+            <thead>
+              <tr><th>Phone</th><th>Balance (UGX)</th><th>Referral Link</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <p class="note">You can edit any user's balance by clicking <b>Edit</b>. Changes are saved immediately to localStorage.</p>
+      </section>
+
+      <!-- TRANSACTIONS -->
+      <section id="txSection" class="card hidden" style="margin-top:12px;">
+        <h3>Submitted Transactions (Deposits)</h3>
+        <div class="filter-row">
+          <select id="txFilter">
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button id="refreshTx" class="secondary">Refresh</button>
+        </div>
+
+        <div style="overflow:auto; max-height:400px;">
+          <table id="txTable">
+            <thead><tr><th>Phone</th><th>Plan</th><th>Amount (UGX)</th><th>Tx ID</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <p class="note">Approve a transaction to credit the user's balance. Reject if invalid.</p>
+      </section>
+
+      <!-- WITHDRAWALS -->
+      <section id="withdrawSection" class="card hidden" style="margin-top:12px;">
+        <h3>Withdrawal Requests</h3>
+        <div class="filter-row">
+          <select id="wdFilter">
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="paid">Paid</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button id="refreshWd" class="secondary">Refresh</button>
+        </div>
+
+        <div style="overflow:auto; max-height:400px;">
+          <table id="wdTable">
+            <thead><tr><th>Phone</th><th>Amount</th><th>Number</th><th>Name</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <p class="note">Mark a request as <b>Paid</b> after you send the money with your mobile money app to the provided number. This does not transfer money automatically.</p>
+      </section>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Admin credentials (hard-coded as requested)
+  const ADMIN_USER = 'mickey';
+  const ADMIN_PASS = 'pandaa';
+
+  // DOM refs
+  const loginCard = document.getElementById('loginCard');
+  const adminUI = document.getElementById('adminUI');
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+  const adminUserInput = document.getElementById('adminUser');
+  const adminPassInput = document.getElementById('adminPass');
+  const adminLogout = document.getElementById('adminLogout');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const clearLocalBtn = document.getElementById('clearLocal');
+
+  // Tabs
+  const tabUsers = document.getElementById('tabUsers');
+  const tabTx = document.getElementById('tabTx');
+  const tabWithdraw = document.getElementById('tabWithdraw');
+
+  const usersSection = document.getElementById('usersSection');
+  const txSection = document.getElementById('txSection');
+  const withdrawSection = document.getElementById('withdrawSection');
+
+  // Tables
+  const usersTableBody = document.querySelector('#usersTable tbody');
+  const txTableBody = document.querySelector('#txTable tbody');
+  const wdTableBody = document.querySelector('#wdTable tbody');
+
+  const countUsers = document.getElementById('countUsers');
+  const countTx = document.getElementById('countTx');
+  const countWithdraw = document.getElementById('countWithdraw');
+
+  const txFilter = document.getElementById('txFilter');
+  const wdFilter = document.getElementById('wdFilter');
+
+  // Helpers: localStorage keys same as index.html
+  function readUsers(){ return JSON.parse(localStorage.getItem('mambo_users') || '{}'); }
+  function writeUsers(u){ localStorage.setItem('mambo_users', JSON.stringify(u)); }
+  function readTx(){ return JSON.parse(localStorage.getItem('mambo_tx') || '[]'); }
+  function writeTx(arr){ localStorage.setItem('mambo_tx', JSON.stringify(arr)); }
+  function readWd(){ return JSON.parse(localStorage.getItem('mambo_withdraw') || '[]'); }
+  function writeWd(arr){ localStorage.setItem('mambo_withdraw', JSON.stringify(arr)); }
+
+  // Simple auth
+  adminLoginBtn.addEventListener('click', () => {
+    const user = (adminUserInput.value || '').trim();
+    const pass = (adminPassInput.value || '').trim();
+    if(user === ADMIN_USER && pass === ADMIN_PASS){
+      showAdminUI();
+    } else {
+      alert('Invalid admin credentials.');
+    }
+  });
+
+  adminLogout.addEventListener('click', () => {
+    // hide admin UI and show login
+    adminUI.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    // clear inputs
+    adminUserInput.value = '';
+    adminPassInput.value = '';
+  });
+
+  // Clear demo data (danger)
+  clearLocalBtn.addEventListener('click', () => {
+    if(!confirm('This will clear all local demo data used by the site (users, tx, withdraw). Proceed?')) return;
+    localStorage.removeItem('mambo_users');
+    localStorage.removeItem('mambo_tx');
+    localStorage.removeItem('mambo_withdraw');
+    alert('Demo data cleared. Reloading page.');
+    location.reload();
+  });
+
+  refreshBtn.addEventListener('click', () => { renderAll(); });
+
+  exportBtn.addEventListener('click', () => {
+    const data = {
+      users: readUsers(),
+      transactions: readTx(),
+      withdrawals: readWd()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mambo_export_'+Date.now()+'.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Tab switching
+  tabUsers.addEventListener('click', () => { showTab('users'); });
+  tabTx.addEventListener('click', () => { showTab('tx'); });
+  tabWithdraw.addEventListener('click', () => { showTab('wd'); });
+
+  function showTab(t){
+    usersSection.classList.add('hidden');
+    txSection.classList.add('hidden');
+    withdrawSection.classList.add('hidden');
+    if(t === 'users'){ usersSection.classList.remove('hidden'); }
+    if(t === 'tx'){ txSection.classList.remove('hidden'); }
+    if(t === 'wd'){ withdrawSection.classList.remove('hidden'); }
+  }
+
+  // Render functions
+  function renderUsers(){
+    const users = readUsers();
+    usersTableBody.innerHTML = '';
+    const keys = Object.keys(users).sort();
+    countUsers.textContent = 'Users: ' + keys.length;
+    for(const phone of keys){
+      const u = users[phone];
+      const tr = document.createElement('tr');
+      const ref = `${location.origin}${location.pathname.replace(/admin\.html$/,'/index.html') || location.origin+location.pathname}?ref=${encodeURIComponent(phone)}`;
+      tr.innerHTML = `
+        <td>${phone}</td>
+        <td><span id="bal-${phone}">${u.balance || 0}</span> UGX</td>
+        <td><a href="${ref}" target="_blank">${ref}</a></td>
+        <td>
+          <div class="actions">
+            <button class="btn-small btn-edit" data-phone="${phone}">Edit</button>
+          </div>
+        </td>
+      `;
+      usersTableBody.appendChild(tr);
+    }
+
+    // Attach edit handlers
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.onclick = () => {
+        const phone = btn.getAttribute('data-phone');
+        const current = (readUsers()[phone]?.balance) || 0;
+        const raw = prompt('Set balance (UGX) for ' + phone + ':', current);
+        if(raw === null) return;
+        const v = parseInt(raw.toString().replace(/,/g,''), 10);
+        if(isNaN(v) || v < 0){ alert('Enter a valid number'); return; }
+        const users = readUsers();
+        if(!users[phone]) { alert('User not found'); return; }
+        users[phone].balance = v;
+        writeUsers(users);
+        document.getElementById('bal-'+phone).textContent = v;
+        alert('Balance updated.');
+        renderAll();
+      };
+    });
+  }
+
+  function renderTx(){
+    const all = readTx().slice().reverse(); // show latest first
+    const filter = txFilter.value;
+    txTableBody.innerHTML = '';
+    const filtered = all.filter(r => filter === 'all' ? true : r.status === filter);
+    countTx.textContent = 'Tx: ' + all.length;
+    for(const r of filtered){
+      const tr = document.createElement('tr');
+      const statusClass = r.status === 'pending' ? 'status-pending' : (r.status === 'approved' ? 'status-approved' : 'status-rejected');
+      tr.innerHTML = `
+        <td>${r.phone}</td>
+        <td>${r.plan}</td>
+        <td>${r.amount}</td>
+        <td>${r.tx}</td>
+        <td>${(new Date(r.date)).toLocaleString()}</td>
+        <td class="${statusClass}">${r.status}</td>
+        <td>
+          <div class="actions">
+            ${r.status === 'pending' ? `<button class="btn-small btn-approve" data-id="${r.id}">Approve</button><button class="btn-small btn-reject" data-id="${r.id}">Reject</button>` : ''}
+            <button class="btn-small" data-id="${r.id}" title="Delete">Delete</button>
+          </div>
+        </td>
+      `;
+      txTableBody.appendChild(tr);
+    }
+
+    // Handlers
+    txTableBody.querySelectorAll('.btn-approve').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Approve this transaction and credit user?')) return;
+      approveTx(id);
+    });
+    txTableBody.querySelectorAll('.btn-reject').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Reject this transaction?')) return;
+      updateTxStatus(id, 'rejected');
+    });
+    txTableBody.querySelectorAll('button[title="Delete"]').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Delete this record?')) return;
+      deleteTx(id);
+    });
+  }
+
+  function renderWd(){
+    const all = readWd().slice().reverse();
+    const filter = wdFilter.value;
+    wdTableBody.innerHTML = '';
+    const filtered = all.filter(r => filter === 'all' ? true : r.status === filter);
+    countWithdraw.textContent = 'Withdrawals: ' + all.length;
+    for(const r of filtered){
+      const tr = document.createElement('tr');
+      const statusClass = r.status === 'pending' ? 'status-pending' : (r.status === 'paid' ? 'status-approved' : 'status-rejected');
+      tr.innerHTML = `
+        <td>${r.phone}</td>
+        <td>${r.amount}</td>
+        <td>${r.number}</td>
+        <td>${r.name}</td>
+        <td>${(new Date(r.date)).toLocaleString()}</td>
+        <td class="${statusClass}">${r.status}</td>
+        <td>
+          <div class="actions">
+            ${r.status === 'pending' ? `<button class="btn-small btn-approve" data-id="${r.id}">Mark Paid</button><button class="btn-small btn-reject" data-id="${r.id}">Reject</button>` : ''}
+            <button class="btn-small" data-id="${r.id}" title="Delete">Delete</button>
+          </div>
+        </td>
+      `;
+      wdTableBody.appendChild(tr);
+    }
+
+    wdTableBody.querySelectorAll('.btn-approve').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Mark this withdrawal as PAID? (You must send the money externally first)')) return;
+      markWithdrawPaid(id);
+    });
+    wdTableBody.querySelectorAll('.btn-reject').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Reject this withdrawal request?')) return;
+      updateWdStatus(id, 'rejected');
+    });
+    wdTableBody.querySelectorAll('button[title="Delete"]').forEach(b => b.onclick = () => {
+      const id = b.getAttribute('data-id');
+      if(!confirm('Delete this withdraw record?')) return;
+      deleteWd(id);
+    });
+  }
+
+  // Approve transaction: set status approved and credit user's balance
+  function approveTx(id){
+    const tx = readTx();
+    const idx = tx.findIndex(r => r.id == id);
+    if(idx === -1) return alert('Record not found');
+    if(tx[idx].status !== 'pending') return alert('Transaction is not pending');
+
+    // credit user
+    const users = readUsers();
+    const phone = tx[idx].phone;
+    const amount = parseInt(tx[idx].amount,10) || 0;
+    if(!users[phone]) users[phone] = { password: '', balance: 0 };
+    users[phone].balance = (parseInt(users[phone].balance || 0,10) + amount);
+    writeUsers(users);
+
+    // update tx status
+    tx[idx].status = 'approved';
+    writeTx(tx);
+    alert('Transaction approved and user credited ' + amount + ' UGX.');
+    renderAll();
+  }
+
+  function updateTxStatus(id, status){
+    const tx = readTx();
+    const idx = tx.findIndex(r => r.id == id);
+    if(idx === -1) return alert('Record not found');
+    tx[idx].status = status;
+    writeTx(tx);
+    renderAll();
+  }
+
+  function deleteTx(id){
+    let tx = readTx();
+    tx = tx.filter(r => r.id != id);
+    writeTx(tx);
+    renderAll();
+  }
+
+  // Withdraw actions
+  function markWithdrawPaid(id){
+    const wd = readWd();
+    const idx = wd.findIndex(r => r.id == id);
+    if(idx === -1) return alert('Record not found');
+    if(wd[idx].status !== 'pending') return alert('Withdraw is not pending');
+
+    // Set status to paid
+    wd[idx].status = 'paid';
+    writeWd(wd);
+
+    alert('Marked as paid. Please ensure you have sent the money to the provided number.');
+    renderAll();
+  }
+  function updateWdStatus(id, status){
+    const wd = readWd();
+    const idx = wd.findIndex(r => r.id == id);
+    if(idx === -1) return alert('Record not found');
+    wd[idx].status = status;
+    writeWd(wd);
+    renderAll();
+  }
+  function deleteWd(id){
+    let wd = readWd();
+    wd = wd.filter(r => r.id != id);
+    writeWd(wd);
+    renderAll();
+  }
+
+  // Render everything
+  function renderAll(){
+    renderUsers();
+    renderTx();
+    renderWd();
+  }
+
+  // Show admin UI
+  function showAdminUI(){
+    loginCard.classList.add('hidden');
+    adminUI.classList.remove('hidden');
+    renderAll();
+    showTab('users');
+  }
+
+  // Filters
+  txFilter.addEventListener('change', renderTx);
+  wdFilter.addEventListener('change', renderWd);
+
+  // initial: if no users exist, show notice
+  if(!localStorage.getItem('mambo_users')){
+    // optionally create demo user for testing (commented out)
+    // const demo = {'0790000000': { password: '123456', balance: 0 } }; localStorage.setItem('mambo_users', JSON.stringify(demo));
+  }
+
+  // finished
+})();
+</script>
+</body>
+</html>
